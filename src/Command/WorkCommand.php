@@ -40,24 +40,30 @@ final class WorkCommand extends Command implements SignalableCommandInterface
             ->addOption('stop-when-empty', null, InputOption::VALUE_NONE, 'Stop after one idle poll; this does not assert global queue emptiness');
     }
 
-    protected function execute(InputInterface $input, OutputInterface $output): int
+    public function run(InputInterface $input, OutputInterface $output): int
     {
         try {
-            return CommandOutput::execute($output, function () use ($input): array {
-                $name = InputValues::text($input->getArgument('queue'));
-                $options = new RunOptions(
-                    maxMessages: InputValues::optionalInteger($input->getOption('max-messages')),
-                    maxRuntimeMilliseconds: InputValues::optionalInteger($input->getOption('max-runtime-ms')),
-                    maxMemoryBytes: InputValues::optionalInteger($input->getOption('memory-limit-bytes')),
-                    idleWaitMilliseconds: InputValues::integer($input->getOption('idle-wait-ms'), 1, RunOptions::MAX_MILLISECONDS),
-                    stopWhenEmpty: InputValues::flag($input->getOption('stop-when-empty')),
-                );
-                $report = $this->loop->run(fn (): WorkerSession => ($this->workers)($name), $options, $this->stop);
-                return ['processed' => $report->processed, 'stoppedBecause' => $report->reason->value, 'elapsedMilliseconds' => $report->elapsedMilliseconds];
-            });
+            return parent::run($input, $output);
         } finally {
+            // Symfony can fail binding or validation before execute() is reached.
             $this->stop = new StopRequest();
         }
+    }
+
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+        return CommandOutput::execute($output, function () use ($input): array {
+            $name = InputValues::text($input->getArgument('queue'));
+            $options = new RunOptions(
+                maxMessages: InputValues::optionalInteger($input->getOption('max-messages')),
+                maxRuntimeMilliseconds: InputValues::optionalInteger($input->getOption('max-runtime-ms')),
+                maxMemoryBytes: InputValues::optionalInteger($input->getOption('memory-limit-bytes')),
+                idleWaitMilliseconds: InputValues::integer($input->getOption('idle-wait-ms'), 1, RunOptions::MAX_MILLISECONDS),
+                stopWhenEmpty: InputValues::flag($input->getOption('stop-when-empty')),
+            );
+            $report = $this->loop->run(fn (): WorkerSession => ($this->workers)($name), $options, $this->stop);
+            return ['processed' => $report->processed, 'stoppedBecause' => $report->reason->value, 'elapsedMilliseconds' => $report->elapsedMilliseconds];
+        });
     }
 
     /** @return list<int> */

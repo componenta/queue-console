@@ -14,8 +14,40 @@ use Componenta\Queue\FailureReason;
 use Componenta\Queue\FailureStatus;
 use Componenta\Queue\Console\WorkerSession;
 use Symfony\Component\Console\Application;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Tester\ApplicationTester;
 use Symfony\Component\Console\Tester\CommandTester;
+
+it('does not carry a signal into a later invocation when input validation aborts before execution', function (): void {
+    $fixture = new QueueFixture();
+    $opens = 0;
+    $command = new WorkCommand(function () use ($fixture, &$opens): WorkerSession {
+        ++$opens;
+        return $fixture->session(static function (): void {
+        });
+    });
+    $application = new Application('queue-test');
+    $application->setAutoExit(false);
+    $application->addCommand($command);
+    $invalid = new class (['command' => 'queue:work']) extends ArrayInput {
+        public function validate(): void
+        {
+            posix_kill(getmypid(), SIGTERM);
+            parent::validate();
+        }
+    };
+
+    expect($application->run($invalid, new BufferedOutput()))->toBe(1);
+    $output = new BufferedOutput();
+    $code = $application->run(new ArrayInput([
+        'command' => 'queue:work', 'queue' => 'orders', '--stop-when-empty' => true,
+    ]), $output);
+
+    expect($code)->toBe(0)
+        ->and($opens)->toBe(1)
+        ->and(json_decode($output->fetch(), true, 16, JSON_THROW_ON_ERROR)['stoppedBecause'])->toBe('empty_poll');
+});
 
 it('describes every command through actual list and help without resolving queue services', function (): void {
     $calls = 0;
