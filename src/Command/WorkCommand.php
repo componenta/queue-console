@@ -22,6 +22,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 final class WorkCommand extends Command implements SignalableCommandInterface
 {
     private StopRequest $stop;
+    private bool $running = false;
 
     /** @param \Closure(string):WorkerSession $workers */
     public function __construct(private readonly \Closure $workers, private readonly WorkerLoop $loop = new WorkerLoop())
@@ -42,11 +43,13 @@ final class WorkCommand extends Command implements SignalableCommandInterface
 
     public function run(InputInterface $input, OutputInterface $output): int
     {
+        $this->running = true;
         try {
             return parent::run($input, $output);
         } finally {
             // Symfony can fail binding or validation before execute() is reached.
             $this->stop = new StopRequest();
+            $this->running = false;
         }
     }
 
@@ -69,6 +72,10 @@ final class WorkCommand extends Command implements SignalableCommandInterface
     /** @return list<int> */
     public function getSubscribedSignals(): array
     {
+        if (!$this->running) {
+            // Symfony subscribes before events that may skip run() or handle its errors.
+            $this->stop = new StopRequest();
+        }
         return [SIGTERM, SIGINT];
     }
 

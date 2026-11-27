@@ -249,6 +249,10 @@ that may return early on interruption. A `StopRequest` belongs to one run; a new
 command invocation uses a new stop request and a new worker session. Stop state
 is finalized even when Symfony rejects the input before command execution; an
 early signal belonging to the current invocation is still honored.
+Symfony's next signal subscription starts a fresh lifetime even if an application
+event disabled the preceding command or received a signal while handling its
+error. Inspecting signal subscriptions during an active command does not clear
+an already requested stop.
 
 ## Development and executed checks
 
@@ -281,6 +285,12 @@ The follow-up audit passed **47 tests / 201 assertions** on Symfony Console
 cover pre-execution signal state, exact output identifiers/cursors, and an
 encodable diagnostic for a byte-oriented PHP exception class name. CI repeats
 the complete updated suite on both dependency lines.
+
+A later event-lifecycle review passed **51 tests / 221 assertions** on Symfony
+Console 8.1.12, with maximum-level PHPStan and PSR-12 checks. Real application
+events and SIGTERM reproduce cancellation before `Command::run()` and an error
+listener after its cleanup. The regressions also preserve an early current-run
+signal and a requested stop during signal-subscription inspection.
 
 The suite verifies actual command help/list laziness, resource limits, zero and
 overflow inputs, failure pagination and explicit output, state conflicts,
