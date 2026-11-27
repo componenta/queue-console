@@ -1,0 +1,8 @@
+/vendor/
+/composer.dev.json
+/composer.dev.lock
+/composer.lock
+/.phpunit.cache/
+/.phpstan.cache/
+/.php-cs-fixer.cache
+/build/

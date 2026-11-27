@@ -1,0 +1,31 @@
+{
+    "name": "componenta/queue-console",
+    "description": "Lazy console commands, worker supervision and failure administration for Componenta Queue.",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": "^8.5.13",
+        "php-64bit": "^8.5.13",
+        "ext-json": "*",
+        "ext-pcntl": "*",
+        "componenta/queue": "^1.0",
+        "psr/log": "^3.0",
+        "symfony/console": "^7.4 || ^8.0"
+    },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.95",
+        "pestphp/pest": "^4.7",
+        "phpstan/phpstan": "^2.3"
+    },
+    "autoload": {"psr-4": {"Componenta\\Queue\\Console\\": "src/"}},
+    "autoload-dev": {"psr-4": {"Componenta\\Queue\\Console\\Tests\\": "tests/"}},
+    "scripts": {
+        "test": "@php vendor/bin/pest",
+        "analyse": "@php vendor/bin/phpstan analyse --no-progress",
+        "cs:check": "@php vendor/bin/php-cs-fixer fix --dry-run --diff",
+        "cs:fix": "@php vendor/bin/php-cs-fixer fix",
+        "check": ["@test", "@analyse", "@cs:check"]
+    },
+    "extra": {"branch-alias": {"dev-main": "1.0.x-dev"}},
+    "config": {"allow-plugins": {"pestphp/pest-plugin": true}, "sort-packages": true}
+}
