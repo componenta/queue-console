@@ -40,13 +40,15 @@ final class CommandOutput
     /** @param array<string,mixed> $data */
     private static function write(OutputInterface $output, array $data): void
     {
-        $output->writeln(json_encode($data, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_SLASHES), OutputInterface::OUTPUT_RAW);
+        $output->writeln(json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES), OutputInterface::OUTPUT_RAW);
     }
 
     /** @return array<string,mixed> */
     private static function error(\Throwable $error, int $depth = 0): array
     {
-        $data = ['type' => get_debug_type($error)];
+        $type = get_debug_type($error);
+        // PHP class names can contain arbitrary bytes; error reporting must remain encodable.
+        $data = ['type' => preg_match('//u', $type) === 1 ? $type : \Throwable::class];
         if ($error instanceof TransportException) {
             $data['outcome'] = $error->outcome->value;
         }
