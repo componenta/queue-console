@@ -39,7 +39,7 @@ final class FailureListCommand extends Command
             $queue = InputValues::text($input->getArgument('queue'));
             $limit = InputValues::integer($input->getOption('limit'), 1, 500);
             $cursor = $input->getOption('cursor');
-            $cursor = $cursor === null ? null : InputValues::text($cursor);
+            $cursor = $cursor === null ? null : InputValues::token($cursor);
             $status = $input->getOption('status');
             $status = $status === null ? null : (FailureStatus::tryFrom(InputValues::text($status)) ?? throw new \InvalidArgumentException('Unknown failure status.'));
             $page = ($this->failures)($queue)->page(new FailureQuery($limit, $cursor, $status));

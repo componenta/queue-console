@@ -37,7 +37,7 @@ final class FailureShowCommand extends Command
     {
         return CommandOutput::execute($output, function () use ($input): array {
             $queue = InputValues::text($input->getArgument('queue'));
-            $id = InputValues::text($input->getArgument('failure-id'));
+            $id = InputValues::token($input->getArgument('failure-id'));
             $bodyLimit = InputValues::integer($input->getOption('body-limit-bytes'), 1, 1_048_576);
             $includeBody = InputValues::flag($input->getOption('include-body'));
             $includeDiagnostics = InputValues::flag($input->getOption('include-diagnostics'));

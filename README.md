@@ -196,6 +196,13 @@ summaries. It returns `items` and `nextCursor`; there is no implicit all-pages l
 or bulk mutation. Status is one of `pending`, `redriven`, `discarded`, or omitted
 for all. Cursors remain opaque and must be reused with the same store and filter.
 
+Failure IDs and cursors are accepted as non-empty UTF-8 tokens and forwarded
+unchanged, including characters JSON represents with escapes. The commands do
+not trim or normalize them. Pass the decoded token as one command-line argument;
+JSON escaping is not part of the token. Queue names and status values still
+require text without control characters. The shell and operating system retain
+their normal argument restrictions; no binary-token encoding is introduced.
+
 `show` defaults to the summary, delivery counters, body byte length and header
 count. It does not output message bytes, header values or stored exception
 diagnostics. `--include-body` adds a base64 preview and an explicit truncation
@@ -291,6 +298,13 @@ Console 8.1.12, with maximum-level PHPStan and PSR-12 checks. Real application
 events and SIGTERM reproduce cancellation before `Command::run()` and an error
 listener after its cleanup. The regressions also preserve an early current-run
 signal and a requested stop during signal-subscription inspection.
+
+A subsequent opaque-token review passed **60 tests / 256 assertions** on Symfony
+Console 8.1.12, with maximum-level PHPStan and PSR-12 checks. Its regressions
+reuse JSON-decoded cursors and failure IDs containing escaped control characters
+for pagination, inspection, redrive and discard. Empty and malformed UTF-8
+tokens still fail before resolving a store, and queue labels retain their
+control-character restriction.
 
 The suite verifies actual command help/list laziness, resource limits, zero and
 overflow inputs, failure pagination and explicit output, state conflicts,

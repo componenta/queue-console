@@ -32,7 +32,7 @@ final class FailureDiscardCommand extends Command
     {
         return CommandOutput::execute($output, function () use ($input): array {
             $queue = InputValues::text($input->getArgument('queue'));
-            $id = InputValues::text($input->getArgument('failure-id'));
+            $id = InputValues::token($input->getArgument('failure-id'));
             ($this->failures)($queue)->discard($id);
             return ['failureId' => $id, 'status' => 'discarded'];
         });

@@ -15,6 +15,14 @@ final class InputValues
         return $value;
     }
 
+    public static function token(mixed $value): string
+    {
+        if (!is_string($value) || $value === '' || preg_match('//u', $value) !== 1) {
+            throw new \InvalidArgumentException('Expected a non-empty UTF-8 token.');
+        }
+        return $value;
+    }
+
     public static function integer(mixed $value, int $minimum = 0, int $maximum = PHP_INT_MAX): int
     {
         if (!is_string($value) || preg_match('/\A[0-9]+\z/', $value) !== 1) {

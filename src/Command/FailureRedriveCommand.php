@@ -34,7 +34,7 @@ final class FailureRedriveCommand extends Command
     {
         return CommandOutput::execute($output, function () use ($input): array {
             $queue = InputValues::text($input->getArgument('queue'));
-            $id = InputValues::text($input->getArgument('failure-id'));
+            $id = InputValues::token($input->getArgument('failure-id'));
             $delay = InputValues::integer($input->getOption('delay-ms'));
             ($this->failures)($queue)->redrive($id, $delay);
             return ['failureId' => $id, 'status' => 'redriven', 'delayMilliseconds' => $delay];
