@@ -211,6 +211,13 @@ markup. Body output is base64 so arbitrary binary bytes do not become terminal
 instructions. Explicit payload/diagnostic output can still contain sensitive
 business data and belongs in an appropriately controlled terminal or file.
 
+Malformed UTF-8 from a failure store is never substituted in an identifier or
+cursor. JSON encoding fails before any successful record is printed; the command
+returns status 1 with a safe `JsonException` diagnostic. The CLI does not add a
+binary-token protocol. The normal in-memory and Cycle identifiers and cursors
+continue to work unchanged. An exception class name that itself contains invalid
+UTF-8 is reported as `Throwable` so the error path remains valid JSON.
+
 Redrive and discard affect the single supplied failure ID. They report success
 only after the store returns successfully and preserve its idempotency/conflict
 semantics. Redrive preserves the original logical identity and raw message. A
@@ -239,7 +246,9 @@ monotonic time, memory and waiting from that orchestration so limits can be
 verified deterministically. It is not a business clock. A custom runtime must
 return non-negative monotonic nanoseconds, meaningful memory bytes, and a sleep
 that may return early on interruption. A `StopRequest` belongs to one run; a new
-command invocation uses a new stop request and a new worker session.
+command invocation uses a new stop request and a new worker session. Stop state
+is finalized even when Symfony rejects the input before command execution; an
+early signal belonging to the current invocation is still honored.
 
 ## Development and executed checks
 
@@ -258,14 +267,20 @@ leaves the production manifest unchanged. It does not invent a stable release.
 The optional last argument selects `^7.4` or `^8.0` for compatibility checks.
 The generated manifest, lock file and vendor directory remain local development
 artifacts. CI checks out the reviewed core commit
-`992ef65eed8aaaed159a997064b3a3942f9cbdc0` explicitly and runs both Symfony lines.
+`906f510688bbc7b1fabd2e4ef23c0f1130fe015b` explicitly and runs both Symfony lines.
 
-Executed locally on PHP 8.5.13:
+Initial local acceptance on PHP 8.5.13:
 
 | Dependency line | Executed behavior suite | Static analysis |
 |---|---|---|
 | Symfony Console 8.1.12 | 43 tests, 191 assertions | PHPStan maximum level, no errors |
 | Symfony Console 7.4.24 | 43 tests, 191 assertions | PHPStan maximum level, no errors |
+
+The follow-up audit passed **47 tests / 201 assertions** on Symfony Console
+8.1.12, with maximum-level PHPStan and PSR-12 checks. Its additional regressions
+cover pre-execution signal state, exact output identifiers/cursors, and an
+encodable diagnostic for a byte-oriented PHP exception class name. CI repeats
+the complete updated suite on both dependency lines.
 
 The suite verifies actual command help/list laziness, resource limits, zero and
 overflow inputs, failure pagination and explicit output, state conflicts,
@@ -281,7 +296,7 @@ additional PostgreSQL durability or external side-effect proofs. The durable
 adapter has its own separate real-database suite. No performance throughput or
 universal handler timeout is inferred from these tests.
 
-Primary references: [core behavior](https://github.com/componenta/queue/blob/992ef65eed8aaaed159a997064b3a3942f9cbdc0/docs/specification.md),
-[integration boundaries](https://github.com/componenta/queue/blob/992ef65eed8aaaed159a997064b3a3942f9cbdc0/docs/integrations.md),
+Primary references: [core behavior](https://github.com/componenta/queue/blob/906f510688bbc7b1fabd2e4ef23c0f1130fe015b/docs/specification.md),
+[integration boundaries](https://github.com/componenta/queue/blob/906f510688bbc7b1fabd2e4ef23c0f1130fe015b/docs/integrations.md),
 [Symfony signal lifecycle](https://symfony.com/doc/7.4/console.html#handling-signals),
 and [PHP monotonic time](https://www.php.net/manual/en/function.hrtime.php).
