@@ -271,7 +271,7 @@ leaves the production manifest unchanged. It does not invent a stable release.
 The optional last argument selects `^7.4` or `^8.0` for compatibility checks.
 The generated manifest, lock file and vendor directory remain local development
 artifacts. CI checks out the reviewed core commit
-`3ba33994b92f7eb98a8565bfdd6a101c3456e877` explicitly and runs both Symfony lines.
+`b8c08bb895d6a001cea927fbb050fbf31d04c48b` explicitly and runs both Symfony lines.
 
 Initial local acceptance on PHP 8.5.13:
 
@@ -306,7 +306,7 @@ additional PostgreSQL durability or external side-effect proofs. The durable
 adapter has its own separate real-database suite. No performance throughput or
 universal handler timeout is inferred from these tests.
 
-Primary references: [core behavior](https://github.com/componenta/queue/blob/3ba33994b92f7eb98a8565bfdd6a101c3456e877/docs/specification.md),
-[integration boundaries](https://github.com/componenta/queue/blob/3ba33994b92f7eb98a8565bfdd6a101c3456e877/docs/integrations.md),
+Primary references: [core behavior](https://github.com/componenta/queue/blob/b8c08bb895d6a001cea927fbb050fbf31d04c48b/docs/specification.md),
+[integration boundaries](https://github.com/componenta/queue/blob/b8c08bb895d6a001cea927fbb050fbf31d04c48b/docs/integrations.md),
 [Symfony signal lifecycle](https://symfony.com/doc/7.4/console.html#handling-signals),
 and [PHP monotonic time](https://www.php.net/manual/en/function.hrtime.php).
