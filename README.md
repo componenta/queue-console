@@ -261,6 +261,19 @@ event disabled the preceding command or received a signal while handling its
 error. Inspecting signal subscriptions during an active command does not clear
 an already requested stop.
 
+## Measuring worker supervision
+
+After installing the development dependencies, run `composer bench` or
+`php -d opcache.enable_cli=0 benchmarks/WorkerLoopWorkload.php`.
+The bounded workload compares direct core processing with the Console loop using
+only a message limit and using message, runtime and memory limits together.
+It reports seven samples of 2,000 consumed messages per subject, rotates subject
+order, and checks actual handling, acknowledgment, stop reason and final queue state.
+Publication is setup outside the measured region; consumption and session close
+are included. The 256-byte body, fixed queue clock and process settings are
+reported with the JSON results. These are local CPU costs without database,
+network, business effects or signal latency; no timing threshold is asserted.
+
 ## Development and executed checks
 
 The production dependency constraint stays `componenta/queue:^1.0`. For local work
@@ -278,7 +291,7 @@ leaves the production manifest unchanged. It does not invent a stable release.
 The optional last argument selects `^7.4` or `^8.0` for compatibility checks.
 The generated manifest, lock file and vendor directory remain local development
 artifacts. CI checks out the reviewed core commit
-`b8c08bb895d6a001cea927fbb050fbf31d04c48b` explicitly and runs both Symfony lines.
+`ea9a01a0d045c1b89242eacb9151c48d283d712b` explicitly and runs both Symfony lines.
 
 Initial local acceptance on PHP 8.5.13:
 
@@ -320,7 +333,7 @@ additional PostgreSQL durability or external side-effect proofs. The durable
 adapter has its own separate real-database suite. No performance throughput or
 universal handler timeout is inferred from these tests.
 
-Primary references: [core behavior](https://github.com/componenta/queue/blob/b8c08bb895d6a001cea927fbb050fbf31d04c48b/docs/specification.md),
-[integration boundaries](https://github.com/componenta/queue/blob/b8c08bb895d6a001cea927fbb050fbf31d04c48b/docs/integrations.md),
+Primary references: [core behavior](https://github.com/componenta/queue/blob/ea9a01a0d045c1b89242eacb9151c48d283d712b/docs/specification.md),
+[integration boundaries](https://github.com/componenta/queue/blob/ea9a01a0d045c1b89242eacb9151c48d283d712b/docs/integrations.md),
 [Symfony signal lifecycle](https://symfony.com/doc/7.4/console.html#handling-signals),
 and [PHP monotonic time](https://www.php.net/manual/en/function.hrtime.php).

@@ -22,6 +22,7 @@
     "scripts": {
         "test": "@php vendor/bin/pest",
         "analyse": "@php vendor/bin/phpstan analyse --no-progress",
+        "bench": "@php -d opcache.enable_cli=0 benchmarks/WorkerLoopWorkload.php",
         "cs:check": "@php vendor/bin/php-cs-fixer fix --dry-run --diff",
         "cs:fix": "@php vendor/bin/php-cs-fixer fix",
         "check": ["@test", "@analyse", "@cs:check"]
