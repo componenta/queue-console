@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Componenta\Clock\ManualMonotonicClock;
+use Componenta\Clock\ManualSleeper;
 use Componenta\Clock\MonotonicClockInterface;
 use Componenta\Queue\Console\NativeProcessRuntime;
 
@@ -25,4 +26,17 @@ it('rejects approximate readings for the 64-bit process runtime', function (): v
 
     expect(fn () => (new NativeProcessRuntime($source))->nanoseconds())
         ->toThrow(RuntimeException::class);
+});
+
+it('uses the shared sleeper without changing the positive-microsecond contract', function (): void {
+    $clock = new ManualMonotonicClock(123);
+    $runtime = new NativeProcessRuntime($clock, new ManualSleeper($clock));
+
+    $runtime->sleep(17);
+    expect($runtime->nanoseconds())->toBe(17_123);
+
+    foreach ([0, -1] as $invalid) {
+        expect(fn () => $runtime->sleep($invalid))->toThrow(InvalidArgumentException::class);
+        expect($runtime->nanoseconds())->toBe(17_123);
+    }
 });

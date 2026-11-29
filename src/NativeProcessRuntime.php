@@ -6,11 +6,15 @@ namespace Componenta\Queue\Console;
 
 use Componenta\Clock\MonotonicClock;
 use Componenta\Clock\MonotonicClockInterface;
+use Componenta\Clock\NativeSleeper;
+use Componenta\Clock\SleeperInterface;
 
 final class NativeProcessRuntime implements ProcessRuntimeInterface
 {
-    public function __construct(private readonly MonotonicClockInterface $clock = new MonotonicClock())
-    {
+    public function __construct(
+        private readonly MonotonicClockInterface $clock = new MonotonicClock(),
+        private readonly SleeperInterface $sleeper = new NativeSleeper(),
+    ) {
     }
 
     public function nanoseconds(): int
@@ -32,6 +36,6 @@ final class NativeProcessRuntime implements ProcessRuntimeInterface
         if ($microseconds < 1) {
             throw new \InvalidArgumentException('Sleep duration must be positive.');
         }
-        usleep($microseconds);
+        $this->sleeper->sleepMicroseconds($microseconds);
     }
 }
