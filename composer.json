@@ -4,11 +4,12 @@
     "type": "library",
     "license": "MIT",
     "require": {
-        "php": "^8.5.13",
-        "php-64bit": "^8.5.13",
+        "componenta/clock": "dev-refactor/monotonic-standalone-clock-2026-11-29",
+        "componenta/queue": "^1.0",
         "ext-json": "*",
         "ext-pcntl": "*",
-        "componenta/queue": "^1.0",
+        "php": "^8.5.13",
+        "php-64bit": "^8.5.13",
         "psr/log": "^3.0",
         "symfony/console": "^7.4 || ^8.0"
     },
@@ -17,16 +18,43 @@
         "pestphp/pest": "^4.7",
         "phpstan/phpstan": "^2.3"
     },
-    "autoload": {"psr-4": {"Componenta\\Queue\\Console\\": "src/"}},
-    "autoload-dev": {"psr-4": {"Componenta\\Queue\\Console\\Tests\\": "tests/"}},
+    "autoload": {
+        "psr-4": {
+            "Componenta\\Queue\\Console\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Componenta\\Queue\\Console\\Tests\\": "tests/"
+        }
+    },
     "scripts": {
         "test": "@php vendor/bin/pest",
         "analyse": "@php vendor/bin/phpstan analyse --no-progress",
         "bench": "@php -d opcache.enable_cli=0 benchmarks/WorkerLoopWorkload.php",
         "cs:check": "@php vendor/bin/php-cs-fixer fix --dry-run --diff",
         "cs:fix": "@php vendor/bin/php-cs-fixer fix",
-        "check": ["@test", "@analyse", "@cs:check"]
+        "check": [
+            "@test",
+            "@analyse",
+            "@cs:check"
+        ]
     },
-    "extra": {"branch-alias": {"dev-main": "1.0.x-dev"}},
-    "config": {"allow-plugins": {"pestphp/pest-plugin": true}, "sort-packages": true}
+    "extra": {
+        "branch-alias": {
+            "dev-main": "1.0.x-dev"
+        }
+    },
+    "config": {
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        },
+        "sort-packages": true
+    },
+    "repositories": [
+        {
+            "type": "vcs",
+            "url": "https://github.com/componenta/clock.git"
+        }
+    ]
 }

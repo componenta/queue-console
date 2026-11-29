@@ -4,11 +4,18 @@ declare(strict_types=1);
 
 namespace Componenta\Queue\Console;
 
+use Componenta\Clock\MonotonicClock;
+use Componenta\Clock\MonotonicClockInterface;
+
 final class NativeProcessRuntime implements ProcessRuntimeInterface
 {
+    public function __construct(private readonly MonotonicClockInterface $clock = new MonotonicClock())
+    {
+    }
+
     public function nanoseconds(): int
     {
-        $value = hrtime(true);
+        $value = $this->clock->nowNanoseconds();
         if (!is_int($value)) {
             throw new \RuntimeException('A 64-bit monotonic process clock is required.');
         }
