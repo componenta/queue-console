@@ -16,7 +16,7 @@ it('reads exact shared nanoseconds without changing units or retaining stale tim
 });
 
 it('rejects approximate readings for the 64-bit process runtime', function (): void {
-    $source = new class implements MonotonicClockInterface {
+    $source = new class () implements MonotonicClockInterface {
         public function nowNanoseconds(): float
         {
             return 17.0;
