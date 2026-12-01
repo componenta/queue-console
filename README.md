@@ -285,7 +285,9 @@ COMPOSER=composer.dev.json composer update --prefer-dist
 COMPOSER=composer.dev.json composer check
 ```
 
-The generator derives an ignored `composer.dev.json` from the production manifest,
+The production manifest requires stable Clock 2.x and Queue 1.x. Until those
+releases are available, the development generator pins Clock and Backoff source
+revisions explicitly. The generator derives an ignored `composer.dev.json` from the production manifest,
 adds the explicit `^1.0@dev` requirement and a path version of `1.0.x-dev`, and
 leaves the production manifest unchanged. It does not invent a stable release.
 The optional last argument selects `^7.4` or `^8.0` for compatibility checks.
