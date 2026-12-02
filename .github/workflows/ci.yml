@@ -14,34 +14,24 @@ jobs:
       fail-fast: false
       matrix:
         symfony: ['^7.4', '^8.0']
+        dependencies: [lowest, latest]
     steps:
       - uses: actions/checkout@v4
-        with:
-          path: queue-console
-      - uses: actions/checkout@v4
-        with:
-          repository: componenta/queue
-          ref: e940a3c68aa31b890263b238af8758c8be522526
-          path: queue
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.5'
-          extensions: pcntl, posix
+          php-version: '8.5.13'
+          extensions: json, pcntl, posix, mbstring, dom, xml, xmlwriter
           coverage: none
           tools: composer:v2
       - name: Validate the production manifest
-        working-directory: queue-console
-        run: composer validate --strict --no-check-publish
-      - name: Compose an explicit development dependency graph
-        working-directory: queue-console
-        run: php tools/development-manifest.php ../queue '${{ matrix.symfony }}'
-      - name: Install the development fixture
-        working-directory: queue-console
-        env:
-          COMPOSER: composer.dev.json
-        run: composer update --prefer-dist --no-interaction
+        run: composer validate --strict
+      - name: Select a supported Symfony line for this job
+        run: composer require 'symfony/console:${{ matrix.symfony }}' --no-update --no-interaction
+      - if: matrix.dependencies == 'lowest'
+        run: composer update --no-interaction --prefer-dist --no-progress --prefer-lowest --prefer-stable
+      - if: matrix.dependencies == 'latest'
+        run: composer update --no-interaction --prefer-dist --no-progress
+      - run: composer audit --locked
+      - run: composer check-platform-reqs
       - name: Verify behavior, real signals, types and style
-        working-directory: queue-console
-        env:
-          COMPOSER: composer.dev.json
         run: composer check

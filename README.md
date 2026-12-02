@@ -292,8 +292,9 @@ adds the explicit `^1.0@dev` requirement and a path version of `1.0.x-dev`, and
 leaves the production manifest unchanged. It does not invent a stable release.
 The optional last argument selects `^7.4` or `^8.0` for compatibility checks.
 The generated manifest, lock file and vendor directory remain local development
-artifacts. CI checks out the reviewed core commit
-`ea9a01a0d045c1b89242eacb9151c48d283d712b` explicitly and runs both Symfony lines.
+artifacts. The reviewed Queue checkout for this fixture is
+`e940a3c68aa31b890263b238af8758c8be522526`. CI uses released dependencies and
+checks the lowest and latest allowed graphs in both supported Symfony lines.
 
 Initial local acceptance on PHP 8.5.13:
 
@@ -335,7 +336,7 @@ additional PostgreSQL durability or external side-effect proofs. The durable
 adapter has its own separate real-database suite. No performance throughput or
 universal handler timeout is inferred from these tests.
 
-Primary references: [core behavior](https://github.com/componenta/queue/blob/ea9a01a0d045c1b89242eacb9151c48d283d712b/docs/specification.md),
-[integration boundaries](https://github.com/componenta/queue/blob/ea9a01a0d045c1b89242eacb9151c48d283d712b/docs/integrations.md),
+Primary references: [core behavior](https://github.com/componenta/queue/blob/e940a3c68aa31b890263b238af8758c8be522526/docs/specification.md),
+[integration boundaries](https://github.com/componenta/queue/blob/e940a3c68aa31b890263b238af8758c8be522526/docs/integrations.md),
 [Symfony signal lifecycle](https://symfony.com/doc/7.4/console.html#handling-signals),
 and [PHP monotonic time](https://www.php.net/manual/en/function.hrtime.php).
