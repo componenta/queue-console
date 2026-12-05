@@ -10,9 +10,8 @@ Requirements: **64-bit PHP 8.5.13+ within 8.x**, JSON and PCNTL extensions,
 intended for a POSIX CLI environment. No App, CQRS, database, ORM or container
 dependency is required.
 
-The production manifest deliberately targets the stable core release. Until a
-compatible core tag is published, use the explicit development fixture described
-below; a development branch is not represented as a released stable package.
+The production manifest targets the published Queue line. Use the development
+fixture below to test a reviewed local checkout.
 
 ## Register the commands lazily
 
@@ -285,15 +284,12 @@ COMPOSER=composer.dev.json composer update --prefer-dist
 COMPOSER=composer.dev.json composer check
 ```
 
-The production manifest requires stable Clock 2.x and Queue 1.x. Until those
-releases are available, the development generator pins Clock and Backoff source
-revisions explicitly. The generator derives an ignored `composer.dev.json` from the production manifest,
-adds the explicit `^1.0@dev` requirement and a path version of `1.0.x-dev`, and
-leaves the production manifest unchanged. It does not invent a stable release.
+The generator derives an ignored `composer.dev.json` with a `^1.0@dev`
+requirement for the local Queue checkout. Clock and Backoff come from their
+published releases.
 The optional last argument selects `^7.4` or `^8.0` for compatibility checks.
 The generated manifest, lock file and vendor directory remain local development
-artifacts. The reviewed Queue checkout for this fixture is
-`e940a3c68aa31b890263b238af8758c8be522526`. CI uses released dependencies and
+artifacts. CI resolves the published Queue and Backoff tags from GitHub and
 checks the lowest and latest allowed graphs in both supported Symfony lines.
 
 Initial local acceptance on PHP 8.5.13:

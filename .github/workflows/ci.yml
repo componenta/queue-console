@@ -25,12 +25,17 @@ jobs:
           tools: composer:v2
       - name: Validate the production manifest
         run: composer validate --strict
+      - name: Resolve Queue and Backoff releases from GitHub
+        run: |
+          composer config repositories.queue git https://github.com/componenta/queue.git
+          composer config repositories.backoff git https://github.com/componenta/backoff.git
       - name: Select a supported Symfony line for this job
         run: composer require 'symfony/console:${{ matrix.symfony }}' --no-update --no-interaction
       - if: matrix.dependencies == 'lowest'
         run: composer update --no-interaction --prefer-dist --no-progress --prefer-lowest --prefer-stable
       - if: matrix.dependencies == 'latest'
         run: composer update --no-interaction --prefer-dist --no-progress
+      - run: composer show componenta/queue
       - run: composer audit --locked
       - run: composer check-platform-reqs
       - name: Verify behavior, real signals, types and style
