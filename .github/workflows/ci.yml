@@ -9,18 +9,22 @@ permissions:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        symfony: ['^7.4', '^8.0']
+        os: [ubuntu-latest, windows-latest]
+        symfony: ['~7.4', '~8.0']
         dependencies: [lowest, latest]
+        exclude:
+          - os: windows-latest
+            dependencies: lowest
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.5.13'
-          extensions: json, pcntl, posix, mbstring, dom, xml, xmlwriter
+          extensions: json, mbstring, dom, xml, xmlwriter${{ runner.os == 'Linux' && ', pcntl, posix' || '' }}
           coverage: none
           tools: composer:v2
       - name: Validate the production manifest

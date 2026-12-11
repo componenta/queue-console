@@ -12,6 +12,12 @@ use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
+beforeEach(function (): void {
+    if (!function_exists('pcntl_signal') || !function_exists('posix_kill')) {
+        $this->markTestSkipped('Requires POSIX process signals.');
+    }
+});
+
 /** @param Closure(object):void $listener */
 function queueConsoleEventApplication(WorkCommand $command, Closure $listener): Application
 {

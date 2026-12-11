@@ -17,6 +17,7 @@ use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Console\SignalRegistry\SignalRegistry;
 
 #[AsCommand(name: 'queue:work', description: 'Process queue deliveries with graceful shutdown and explicit process limits')]
 final class WorkCommand extends Command implements SignalableCommandInterface
@@ -64,7 +65,18 @@ final class WorkCommand extends Command implements SignalableCommandInterface
                 idleWaitMilliseconds: InputValues::integer($input->getOption('idle-wait-ms'), 1, RunOptions::MAX_MILLISECONDS),
                 stopWhenEmpty: InputValues::flag($input->getOption('stop-when-empty')),
             );
-            $report = $this->loop->run(fn (): WorkerSession => ($this->workers)($name), $options, $this->stop);
+            $phpTimeLimit = (int) ini_get('max_execution_time');
+            if ($phpTimeLimit > 0 && !set_time_limit(0)) {
+                throw new \RuntimeException('Unable to suspend the PHP execution time limit for the worker.');
+            }
+
+            try {
+                $report = $this->loop->run(fn (): WorkerSession => ($this->workers)($name), $options, $this->stop);
+            } finally {
+                if ($phpTimeLimit > 0) {
+                    set_time_limit($phpTimeLimit);
+                }
+            }
             return ['processed' => $report->processed, 'stoppedBecause' => $report->reason->value, 'elapsedMilliseconds' => $report->elapsedMilliseconds];
         });
     }
@@ -76,12 +88,16 @@ final class WorkCommand extends Command implements SignalableCommandInterface
             // Symfony subscribes before events that may skip run() or handle its errors.
             $this->stop = new StopRequest();
         }
+        if (!SignalRegistry::isSupported() || !\defined('SIGTERM') || !\defined('SIGINT')) {
+            return [];
+        }
+
         return [SIGTERM, SIGINT];
     }
 
     public function handleSignal(int $signal, int|false $previousExitCode = 0): int|false
     {
-        if ($signal === SIGTERM || $signal === SIGINT) {
+        if ((\defined('SIGTERM') && $signal === SIGTERM) || (\defined('SIGINT') && $signal === SIGINT)) {
             $this->stop->request();
             return false;
         }

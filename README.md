@@ -5,10 +5,9 @@ provides a worker loop, graceful SIGTERM/SIGINT handling and bounded failure
 administration. Core `Worker` continues to own decoding, handling, retries and
 settlement. Console does not implement another message bus or transport.
 
-Requirements: **64-bit PHP 8.5.13+ within 8.x**, JSON and PCNTL extensions,
-`componenta/queue:^1.0`, and `symfony/console:^7.4 || ^8.0`. Signal handling is
-intended for a POSIX CLI environment. No App, CQRS, database, ORM or container
-dependency is required.
+Requires **64-bit PHP 8.5.13+ within 8.x**, JSON, `componenta/queue:^1.0` and
+`symfony/console:^7.4 || ^8.0`. The console commands run on Windows. The
+worker subscribes to SIGTERM and SIGINT on POSIX when PCNTL is available.
 
 The production manifest targets the published Queue line. Use the development
 fixture below to test a reviewed local checkout.
@@ -122,7 +121,9 @@ Limits are **soft acquisition limits**. They are checked before creating a sessi
 again after the factory returns, and before each subsequent poll. A delivery
 already being handled is completed even if its handler crosses a runtime or
 memory threshold. There is no safe general-purpose interruption of arbitrary
-synchronous PHP code.
+synchronous PHP code. The CLI suspends a configured PHP `max_execution_time`
+while running the worker and restores the setting on exit, including if opening
+a session or running the worker throws.
 
 On a normal exit, the command prints one JSON report with `processed`,
 `stoppedBecause` and `elapsedMilliseconds`. Stop reasons are `requested`,
@@ -139,7 +140,9 @@ acknowledgment or resource cleanup from the signal callback.
 After observing stop, the loop starts no new receive. If a receive was already in
 progress and returns a delivery, that delivery is drained through the ordinary
 core worker before closing. A handler in progress finishes, the worker performs
-its selected settlement, and the loop closes the session in `finally`.
+its selected settlement, and the loop closes the session in `finally`. PHP
+without PCNTL uses the same polling loop and configured stop limits. A forced
+process termination relies on the queue adapter's delivery recovery.
 
 Run the command through a Symfony `Application` to install its handlers; calling
 `Command::run()` directly is not the Symfony signal-registration lifecycle.
@@ -259,6 +262,29 @@ Symfony's next signal subscription starts a fresh lifetime even if an applicatio
 event disabled the preceding command or received a signal while handling its
 error. Inspecting signal subscriptions during an active command does not clear
 an already requested stop.
+
+## Move a CQRS Transport worker to Queue
+
+Register `WorkCommand` in the application instead of the CQRS Transport Console
+provider. With App Console, register a service factory for `WorkCommand::class`
+and add that service ID to `console.commands`. Let the command open a fresh
+`WorkerSession` with the receiver for the selected destination and the
+`cqrs-queue` handler for the same destination.
+
+Call `queue:work <destination>` and pass the name explicitly, including
+`default` if that is the configured destination. Translate deployment options
+when changing the process command.
+
+| CQRS Transport Console option | Queue Console option |
+|---|---|
+| `--limit` | `--max-messages` |
+| `--time-limit` | `--max-runtime-ms`, in milliseconds |
+| `--memory-limit` | `--memory-limit-bytes`, in bytes |
+| `--sleep` | `--idle-wait-ms`, in milliseconds |
+
+Convert seconds to milliseconds and multiply the old memory value by 1,048,576
+to obtain bytes. A worker uses a positive idle interval. Update tooling that reads the old
+console output to consume the JSON report and the exit statuses described above.
 
 ## Measuring worker supervision
 

@@ -20,6 +20,10 @@ use Symfony\Component\Console\Tester\ApplicationTester;
 use Symfony\Component\Console\Tester\CommandTester;
 
 it('does not carry a signal into a later invocation when input validation aborts before execution', function (): void {
+    if (!function_exists('pcntl_signal') || !function_exists('posix_kill')) {
+        $this->markTestSkipped('Requires POSIX process signals.');
+    }
+
     $fixture = new QueueFixture();
     $opens = 0;
     $command = new WorkCommand(function () use ($fixture, &$opens): WorkerSession {
@@ -68,6 +72,55 @@ it('describes every command through actual list and help without resolving queue
     }
     expect($calls)->toBe(0);
 });
+
+it('runs a configured queue through Symfony with the available native signals', function (): void {
+    $fixture = new QueueFixture();
+    $fixture->publish('first');
+    $handled = [];
+    $selectedQueue = null;
+    $command = new WorkCommand(function (string $queue) use ($fixture, &$handled, &$selectedQueue): WorkerSession {
+        $selectedQueue = $queue;
+        return $fixture->session(static function ($message) use (&$handled): void {
+            $handled[] = $message->id;
+        });
+    });
+    $application = new Application('queue-test');
+    $application->setAutoExit(false);
+    $application->addCommand($command);
+    $tester = new ApplicationTester($application);
+    $signals = function_exists('pcntl_signal') ? [SIGTERM, SIGINT] : [];
+
+    expect($command->getSubscribedSignals())->toBe($signals)
+        ->and($tester->run(['command' => 'queue:work', 'queue' => 'orders', '--max-messages' => '1']))->toBe(0)
+        ->and($selectedQueue)->toBe('orders')
+        ->and($handled)->toBe(['first'])
+        ->and(json_decode($tester->getDisplay(), true, 16, JSON_THROW_ON_ERROR)['stoppedBecause'])->toBe('message_limit');
+});
+
+it('temporarily suspends the PHP execution time limit and restores it on exit', function (bool $factoryFails): void {
+    $originalLimit = (int) ini_get('max_execution_time');
+    $fixture = new QueueFixture();
+    $fixture->publish('first');
+    $seenLimit = null;
+    $command = new WorkCommand(function () use ($fixture, $factoryFails, &$seenLimit): WorkerSession {
+        $seenLimit = ini_get('max_execution_time');
+        if ($factoryFails) {
+            throw new RuntimeException('Session opening failed.');
+        }
+        return $fixture->session(static function (): void {
+        });
+    });
+
+    try {
+        expect(set_time_limit(23))->toBeTrue();
+        $tester = new CommandTester($command);
+        expect($tester->execute(['queue' => 'orders', '--max-messages' => '1']))->toBe($factoryFails ? 1 : 0)
+            ->and($seenLimit)->toBe('0')
+            ->and(ini_get('max_execution_time'))->toBe('23');
+    } finally {
+        set_time_limit($originalLimit);
+    }
+})->with(['normal exit' => [false], 'factory failure' => [true]]);
 
 it('rejects overflowing worker input before lazy composition', function (): void {
     $calls = 0;

@@ -7,7 +7,6 @@
         "componenta/clock": "^2.0",
         "componenta/queue": "^1.0",
         "ext-json": "*",
-        "ext-pcntl": "*",
         "php": "^8.5.13",
         "php-64bit": "^8.5.13",
         "psr/log": "^3.0",
@@ -18,6 +17,9 @@
         "pestphp/pest": "^4.7",
         "phpstan/phpstan": "^2.3",
         "symfony/event-dispatcher-contracts": "^2.5.3 || ^3.5"
+    },
+    "suggest": {
+        "ext-pcntl": "Handles SIGTERM and SIGINT gracefully on POSIX workers."
     },
     "autoload": {
         "psr-4": {
