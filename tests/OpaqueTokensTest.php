@@ -55,7 +55,10 @@ it('rejects empty or invalid UTF-8 opaque input before resolving a store', funct
         ->and($opens)->toBe(0)
         ->and(json_decode($command->getDisplay(), true, 16, JSON_THROW_ON_ERROR))->toBe(['error' => ['type' => InvalidArgumentException::class]]);
 })->with([
-    ['cursor', ''], ['cursor', "\xff"], ['failure ID', ''], ['failure ID', "\xff"],
+    'empty cursor' => ['cursor', ''],
+    'non-UTF-8 cursor' => ['cursor', "\xff"],
+    'empty failure ID' => ['failure ID', ''],
+    'non-UTF-8 failure ID' => ['failure ID', "\xff"],
 ]);
 
 it('continues rejecting control characters in queue labels before administrative composition', function (): void {

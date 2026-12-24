@@ -5,7 +5,7 @@ provides a worker loop, graceful SIGTERM/SIGINT handling and bounded failure
 administration. Core `Worker` continues to own decoding, handling, retries and
 settlement. Console does not implement another message bus or transport.
 
-Requires **64-bit PHP 8.5.13+ within 8.x**, JSON, `componenta/queue:^1.0` and
+Requires **64-bit PHP 8.5.13+ within 8.x**, JSON, `componenta/queue:^1.1` and
 `symfony/console:^7.4 || ^8.0`. The console commands run on Windows. The
 worker subscribes to SIGTERM and SIGINT on POSIX when PCNTL is available.
 
@@ -301,7 +301,7 @@ network, business effects or signal latency; no timing threshold is asserted.
 
 ## Development and executed checks
 
-The production dependency constraint stays `componenta/queue:^1.0`. For local work
+The production dependency constraint stays `componenta/queue:^1.1`. For local work
 against an explicitly reviewed checkout:
 
 ```sh

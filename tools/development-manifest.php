@@ -12,7 +12,7 @@ if ($dependency['name'] !== 'componenta/queue') {
     throw new RuntimeException('The development path must contain componenta/queue.');
 }
 $manifest = json_decode(file_get_contents($root . '/composer.json'), true, 32, JSON_THROW_ON_ERROR);
-$manifest['require']['componenta/queue'] = '^1.0@dev';
+$manifest['require']['componenta/queue'] .= '@dev';
 if (isset($argv[2])) {
     if (!in_array($argv[2], ['^7.4', '^8.0'], true)) {
         throw new RuntimeException('The optional Symfony test constraint must be ^7.4 or ^8.0.');
@@ -21,7 +21,7 @@ if (isset($argv[2])) {
 }
 $manifest['repositories'] = [[
     'type' => 'path', 'url' => $core,
-    'options' => ['symlink' => true, 'versions' => ['componenta/queue' => '1.0.x-dev']],
+    'options' => ['symlink' => true, 'versions' => ['componenta/queue' => $dependency['extra']['branch-alias']['dev-dev']]],
 ]];
 if (isset($dependency['require']['componenta/backoff'])) {
     $manifest['repositories'][] = ['type' => 'git', 'url' => 'https://github.com/componenta/backoff.git', 'only' => ['componenta/backoff']];
