@@ -15,6 +15,8 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
+use function substr;
+
 #[AsCommand(name: 'queue:failed:show', description: 'Inspect one failure; body and stored diagnostics require explicit options')]
 final class FailureShowCommand extends Command
 {

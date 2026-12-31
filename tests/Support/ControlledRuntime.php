@@ -8,6 +8,8 @@ use Componenta\Queue\Console\ProcessRuntimeInterface;
 
 final class ControlledRuntime implements ProcessRuntimeInterface
 {
+    // This clock advances only during sleep or explicit test actions. Fail a busy loop deterministically.
+    private int $remainingReadings = 1_000;
     public int $now = 0;
     public int $memory = 100;
     public array $sleeps = [];
@@ -15,6 +17,9 @@ final class ControlledRuntime implements ProcessRuntimeInterface
 
     public function nanoseconds(): int
     {
+        if (--$this->remainingReadings < 0) {
+            throw new \LogicException('Worker did not stop within the simulated clock budget.');
+        }
         return $this->now;
     }
     public function memoryBytes(): int

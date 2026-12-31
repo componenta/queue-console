@@ -7,7 +7,9 @@ use Componenta\Queue\Console\Command\FailureListCommand;
 use Componenta\Queue\Console\Command\FailureRedriveCommand;
 use Componenta\Queue\Console\Command\FailureShowCommand;
 use Componenta\Queue\Console\Command\WorkCommand;
+use Componenta\Queue\Console\Exception\WorkerRunException;
 use Componenta\Queue\Console\Tests\Support\QueueFixture;
+use Componenta\Queue\Exception\ProcessingException;
 use Componenta\Queue\FailureDetails;
 use Componenta\Queue\FailureQuery;
 use Componenta\Queue\FailureReason;
@@ -192,6 +194,7 @@ it('shows only the explicitly requested bounded body and diagnostic fields as es
     $fixture->publish('<error>one</error>');
     $raw = $fixture->queue->receiver()->receive();
     $original = $raw->raw()->body;
+    $headerCount = count($raw->raw()->headers->values);
     $raw->fail(new FailureDetails(FailureReason::Handler, 'DomainException', "<error>private</error>\x1b[31m"));
     $id = $fixture->queue->failures()->page(new FailureQuery(1))->items[0]->failureId;
     $tester = new CommandTester(new FailureShowCommand(fn () => $fixture->queue->failures()));
@@ -200,7 +203,34 @@ it('shows only the explicitly requested bounded body and diagnostic fields as es
     $data = json_decode($output, true, 16, JSON_THROW_ON_ERROR);
     expect(base64_decode($data['bodyBase64'], true))->toBe(substr($original, 0, 8))
         ->and($data['bodyTruncated'])->toBeTrue()->and($data['diagnostics']['description'])->toBe("<error>private</error>\x1b[31m")
-        ->and($data['summary']['messageId'])->toBe('<error>one</error>');
+        ->and($data['diagnostics']['exceptionType'])->toBe('DomainException')
+        ->and($data['summary'])->toBe([
+            'failureId' => $id,
+            'source' => 'orders',
+            'messageId' => '<error>one</error>',
+            'failedAt' => '2026-11-27T12:00:00.000000+00:00',
+            'reason' => FailureReason::Handler->value,
+            'status' => FailureStatus::Pending->value,
+        ])
+        ->and($data['delivery'])->toBe([
+            'retryCount' => 0,
+            'deliveryCount' => 1,
+            'countAccuracy' => \Componenta\Queue\CountAccuracy::Exact->value,
+            'receivedAt' => '2026-11-27T12:00:00.000000+00:00',
+        ])
+        ->and($data['rawBodyBytes'])->toBe(strlen($original))
+        ->and($data['rawHeaderCount'])->toBe($headerCount);
+    expect($tester->execute([
+        'queue' => 'orders',
+        'failure-id' => $id,
+        '--include-body' => true,
+        '--body-limit-bytes' => (string) strlen($original),
+    ]))->toBe(0);
+    $complete = json_decode($tester->getDisplay(), true, 16, JSON_THROW_ON_ERROR);
+    expect($complete['bodyTruncated'])->toBeFalse()
+        ->and($complete['bodyBase64'])->toBe(base64_encode($original))
+        ->and($complete)->not->toHaveKey('diagnostics');
+
     expect($output)->not->toContain("\x1b")->toContain('\\u001b', '<error>private</error>');
 });
 
@@ -227,6 +257,8 @@ it('redrives exactly the requested failure and exposes conflicts without cancell
     $redrive = new CommandTester(new FailureRedriveCommand(fn () => $fixture->queue->failures()));
     $input = ['queue' => 'orders', 'failure-id' => $id, '--delay-ms' => '0'];
     expect($redrive->execute($input))->toBe(0)->and($redrive->execute($input))->toBe(0);
+    expect(json_decode($redrive->getDisplay(), true, 16, JSON_THROW_ON_ERROR))
+        ->toBe(['failureId' => $id, 'status' => 'redriven', 'delayMilliseconds' => 0]);
     expect($redrive->execute(array_replace($input, ['--delay-ms' => '1'])))->toBe(1);
     expect($redrive->getDisplay())->toContain('FailureStateConflictException')->not->toContain('"status":"redriven"');
     $discard = new CommandTester(new FailureDiscardCommand(fn () => $fixture->queue->failures()));
@@ -246,6 +278,7 @@ it('discards one pending failure idempotently and reports missing inspection as 
     $tester = new CommandTester(new FailureDiscardCommand(fn () => $fixture->queue->failures()));
     expect($tester->execute(['queue' => 'orders', 'failure-id' => $id]))->toBe(0)
         ->and($tester->execute(['queue' => 'orders', 'failure-id' => $id]))->toBe(0)
+        ->and(json_decode($tester->getDisplay(), true, 16, JSON_THROW_ON_ERROR))->toBe(['failureId' => $id, 'status' => 'discarded'])
         ->and($fixture->queue->failures()->find($id)->summary->status)->toBe(FailureStatus::Discarded)
         ->and($fixture->queue->receiver()->receive())->toBeNull();
     $show = new CommandTester(new FailureShowCommand(fn () => $fixture->queue->failures()));
@@ -267,4 +300,85 @@ it('reports infrastructure and close classes without leaking their stored messag
     expect($output)->toContain('IndeterminateOperationException', 'indeterminate', 'LogicException')
         ->not->toContain('secret connection details', 'secret cleanup detail', '"processed"');
     expect($receiver->polls)->toBe(1)->and($receiver->closed)->toBeTrue();
+});
+
+it('writes nested worker errors only to stderr and stops expanding causes at depth three', function (): void {
+    $hidden = new ProcessingException(new DomainException('private'), new RuntimeException('private'));
+    $leaf = new ProcessingException($hidden, $hidden, $hidden);
+    $nested = new ProcessingException($leaf, $leaf, $leaf);
+    $failure = new WorkerRunException($nested, $nested);
+    $tester = new CommandTester(new WorkCommand(static fn () => throw $failure));
+
+    expect($tester->execute(['queue' => 'orders'], ['capture_stderr_separately' => true]))->toBe(1)
+        ->and($tester->getDisplay())->toBe('');
+
+    $details = [
+        'type' => ProcessingException::class,
+        'infrastructureError' => ['type' => ProcessingException::class],
+        'processingError' => ['type' => ProcessingException::class],
+        'closeError' => ['type' => ProcessingException::class],
+    ];
+    $group = [
+        'type' => ProcessingException::class,
+        'infrastructureError' => $details,
+        'processingError' => $details,
+        'closeError' => $details,
+    ];
+    expect(json_decode($tester->getErrorOutput(), true, 16, JSON_THROW_ON_ERROR))->toBe([
+        'error' => ['type' => WorkerRunException::class, 'runError' => $group, 'closeError' => $group],
+    ]);
+});
+
+it('rejects unusable worker input before opening a queue', function (array $input): void {
+    $calls = 0;
+    $tester = new CommandTester(new WorkCommand(static function () use (&$calls): never {
+        ++$calls;
+        throw new LogicException('Unexpected open.');
+    }));
+
+    expect($tester->execute($input + ['queue' => 'orders']))->toBe(2)
+        ->and($calls)->toBe(0);
+})->with([
+    'empty queue' => [['queue' => '']],
+    'invalid UTF-8' => [['queue' => "jobs\xff"]],
+    'line break' => [['queue' => "jobs\nworker"]],
+    'non-boolean flag' => [['--stop-when-empty' => 'yes']],
+    'zero wait' => [['--idle-wait-ms' => '0']],
+]);
+
+it('reports the memory ceiling without opening a native worker session', function (): void {
+    $tester = new CommandTester(new WorkCommand(static fn () => throw new LogicException('Unexpected open.')));
+
+    expect($tester->execute(['queue' => 'orders', '--memory-limit-bytes' => '1', '--idle-wait-ms' => '1']))->toBe(0);
+    $report = json_decode($tester->getDisplay(), true, 16, JSON_THROW_ON_ERROR);
+    expect($report['processed'])->toBe(0)
+        ->and($report['stoppedBecause'])->toBe(\Componenta\Queue\Console\StopReason::MemoryLimit->value)
+        ->and($report['elapsedMilliseconds'])->toBeInt()->toBeGreaterThanOrEqual(0);
+});
+
+it('accepts only a preview budget from one byte to one MiB', function (string $limit, int $code): void {
+    $fixture = new QueueFixture();
+    $fixture->publish('preview');
+    $fixture->queue->receiver()->receive()->fail(new FailureDetails(FailureReason::Handler));
+    $id = $fixture->queue->failures()->page(new FailureQuery(1))->items[0]->failureId;
+    $tester = new CommandTester(new FailureShowCommand(fn () => $fixture->queue->failures()));
+
+    expect($tester->execute(['queue' => 'orders', 'failure-id' => $id, '--body-limit-bytes' => $limit]))->toBe($code);
+})->with([
+    ['0', 2],
+    ['1', 0],
+    ['1048576', 0],
+    ['1048577', 2],
+]);
+
+it('accepts the maximum failure page and keeps the response limited to summaries', function (): void {
+    $fixture = new QueueFixture();
+    $fixture->publish('one');
+    $fixture->queue->receiver()->receive()->fail(new FailureDetails(FailureReason::Handler));
+    $tester = new CommandTester(new FailureListCommand(fn () => $fixture->queue->failures()));
+
+    expect($tester->execute(['queue' => 'orders', '--limit' => '500']))->toBe(0);
+    $response = json_decode($tester->getDisplay(), true, 16, JSON_THROW_ON_ERROR);
+    expect(array_keys($response['items'][0]))->toBe(['failureId', 'source', 'messageId', 'failedAt', 'reason', 'status'])
+        ->and($response['nextCursor'])->toBeNull();
 });

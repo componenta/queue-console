@@ -7,6 +7,8 @@ namespace Componenta\Queue\Console;
 use Componenta\Queue\Console\Exception\WorkerRunException;
 use Componenta\Queue\ProcessingResult;
 
+use function min;
+
 /** Runs complete core steps and owns lazy session creation and final cleanup. */
 final readonly class WorkerLoop
 {

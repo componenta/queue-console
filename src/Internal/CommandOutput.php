@@ -12,6 +12,8 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
+use function preg_match;
+
 /** @internal Emits escaped JSON, never exception messages, traces or implicit payload. */
 final class CommandOutput
 {

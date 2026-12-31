@@ -32,7 +32,9 @@ it('uses the shared sleeper without changing the positive-microsecond contract',
     $clock = new ManualMonotonicClock(123);
     $runtime = new NativeProcessRuntime($clock, new ManualSleeper($clock));
 
-    $runtime->sleep(17);
+    $runtime->sleep(1);
+    expect($runtime->nanoseconds())->toBe(1_123);
+    $runtime->sleep(16);
     expect($runtime->nanoseconds())->toBe(17_123);
 
     foreach ([0, -1] as $invalid) {

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Queue\Console\Internal;
 
+use function preg_match;
+
 /** @internal */
 final class InputValues
 {

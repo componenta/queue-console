@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Componenta\Queue\Console\RunOptions;
+use Componenta\Queue\Console\RunReport;
 use Componenta\Queue\Console\StopReason;
 use Componenta\Queue\Console\StopRequest;
 use Componenta\Queue\Console\Tests\Support\QueueFixture;
@@ -65,9 +66,14 @@ it('honors a runtime deadline while idle without spinning or adding another poll
     $fixture = new QueueFixture();
     $session = new WorkerSession($receiver, $fixture->codec, new CallbackHandler(static function (): void {
     }), new NoRetryPolicy());
-    $report = (new WorkerLoop($runtime))->run(fn () => $session, new RunOptions(maxRuntimeMilliseconds: 100, idleWaitMilliseconds: 5_000), new StopRequest());
-    expect($report->reason)->toBe(StopReason::RuntimeLimit)->and($report->elapsedMilliseconds)->toBe(100)
-        ->and($runtime->sleeps)->toBe([50_000, 50_000])->and($receiver->polls)->toBe(1)->and($receiver->closed)->toBeTrue();
+    $runtime->afterSleep = static function () use ($runtime): void {
+        if ($runtime->now > 101_000_000) {
+            throw new LogicException('Idle sleep exceeded the runtime deadline.');
+        }
+    };
+    $report = (new WorkerLoop($runtime))->run(fn () => $session, new RunOptions(maxRuntimeMilliseconds: 101, idleWaitMilliseconds: 5_000), new StopRequest());
+    expect($report->reason)->toBe(StopReason::RuntimeLimit)->and($report->elapsedMilliseconds)->toBe(101)
+        ->and($runtime->sleeps)->toBe([50_000, 50_000, 1_000])->and($receiver->polls)->toBe(1)->and($receiver->closed)->toBeTrue();
 });
 
 it('rechecks stop requests between bounded idle waits', function (): void {
@@ -99,7 +105,8 @@ it('drains work that crosses a soft runtime or memory limit', function (string $
     expect($fixture->codec->decode($delivery->raw())->id)->toBe('second');
 })->with(['runtime', 'memory']);
 
-it('does not resolve a session for zero runtime or memory limits', function (RunOptions $options, StopReason $reason): void {
+it('does not resolve a session for zero runtime or memory limits', function (array $settings, StopReason $reason): void {
+    $options = new RunOptions(...$settings);
     $calls = 0;
     $open = function () use (&$calls): never {
         ++$calls;
@@ -108,8 +115,8 @@ it('does not resolve a session for zero runtime or memory limits', function (Run
     $report = (new WorkerLoop(new ControlledRuntime()))->run($open, $options, new StopRequest());
     expect($report->reason)->toBe($reason)->and($calls)->toBe(0);
 })->with([
-    [new RunOptions(maxRuntimeMilliseconds: 0), StopReason::RuntimeLimit],
-    [new RunOptions(maxMemoryBytes: 0), StopReason::MemoryLimit],
+    [['maxRuntimeMilliseconds' => 0], StopReason::RuntimeLimit],
+    [['maxMemoryBytes' => 0], StopReason::MemoryLimit],
 ]);
 
 it('stops after a failed delivery counts toward the message limit', function (): void {
@@ -154,6 +161,7 @@ it('preserves execution and close errors when both cleanup owners encounter fail
         $caught = $error;
     }
     expect($caught)->toBeInstanceOf(WorkerRunException::class)->and($caught->closeError)->toBe($closeFailure)
+        ->and($caught->getPrevious())->toBe($caught->runError)
         ->and($caught->runError)->toBeInstanceOf(ProcessingException::class)
         ->and($caught->runError->infrastructureError)->toBe($failure)->and($caught->runError->closeError)->toBe($closeFailure)
         ->and($receiver->polls)->toBe(1)->and($receiver->closed)->toBeTrue();
@@ -180,3 +188,39 @@ it('rejects invalid limit settings instead of overflowing or silently disabling 
     [['maxMessages' => -1]], [['maxRuntimeMilliseconds' => -1]], [['maxMemoryBytes' => -1]],
     [['idleWaitMilliseconds' => 0]], [['idleWaitMilliseconds' => PHP_INT_MAX]], [['maxRuntimeMilliseconds' => PHP_INT_MAX]],
 ]);
+
+it('accepts the exact idle and runtime boundaries without rounding', function (): void {
+    $maximum = intdiv(PHP_INT_MAX, 1_000_000);
+    $options = new RunOptions(maxRuntimeMilliseconds: $maximum, idleWaitMilliseconds: $maximum);
+
+    expect((new RunOptions())->idleWaitMilliseconds)->toBe(1_000)
+        ->and((new RunOptions(idleWaitMilliseconds: 1))->idleWaitMilliseconds)->toBe(1)
+        ->and($options->idleWaitMilliseconds)->toBe($maximum)
+        ->and($options->maxRuntimeMilliseconds)->toBe($maximum)
+        ->and(fn () => new RunOptions(idleWaitMilliseconds: $maximum + 1))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => new RunOptions(maxRuntimeMilliseconds: $maximum + 1))->toThrow(InvalidArgumentException::class);
+});
+
+it('rejects a broken clock and closes the opened session only once', function (): void {
+    $runtime = new ControlledRuntime();
+    $runtime->now = 1_000_000;
+    $receiver = new ObservedReceiver();
+    $fixture = new QueueFixture();
+    $session = new WorkerSession($receiver, $fixture->codec, new CallbackHandler(static function (): void {
+    }), new NoRetryPolicy());
+    $open = static function () use ($session, $runtime): WorkerSession {
+        $runtime->now = 0;
+        return $session;
+    };
+
+    expect(fn () => (new WorkerLoop($runtime))->run($open, new RunOptions(maxRuntimeMilliseconds: 10), new StopRequest()))
+        ->toThrow(RuntimeException::class, 'monotonic clock contract')
+        ->and($receiver->polls)->toBe(0);
+    $session->close();
+    expect($receiver->closes)->toBe(1);
+});
+
+it('rejects negative run counters independently', function (): void {
+    expect(fn () => new RunReport(-1, StopReason::Requested, 0))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => new RunReport(0, StopReason::Requested, -1))->toThrow(InvalidArgumentException::class);
+});
